@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.DS_Store
+*.mp4
+*.mov
+*.blend
+*.blend1
+renders/
+.env

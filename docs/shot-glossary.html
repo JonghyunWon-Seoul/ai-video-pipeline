@@ -1,0 +1,550 @@
+<title>샷 이름 사전</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<style>
+/* Layout: 촬영 콜시트처럼 — 위에 샷 크기 사다리(16:9 프레임 띠), 아래 분류별 카드 격자. 카드마다 프롬프트 문구 복사. */
+:root{
+  --bg:#ECEFED; --surface:#F8F9F8; --ink:#1B201E; --muted:#5B6560; --line:#D2D8D4;
+  --accent:#A35A17; --accent-soft:#F3E4D3; --warn:#8A3B2A; --warn-soft:#F4DFD8;
+  --frame:#262C29; --fig:#D7DCD8; --fig-2:#9AA49F; --ground:#56605B;
+  --f-display:"Gowun Batang","Nanum Myeongjo",Georgia,serif;
+  --f-body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#131615; --surface:#1B1F1D; --ink:#E4E8E5; --muted:#99A39E; --line:#2D3431;
+  --accent:#E0A35C; --accent-soft:#3A2C1C; --warn:#E59A86; --warn-soft:#3A221D;
+  --frame:#0B0D0C; --fig:#CBD1CD; --fig-2:#7F8984; --ground:#4A524E; color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#131615; --surface:#1B1F1D; --ink:#E4E8E5; --muted:#99A39E; --line:#2D3431;
+  --accent:#E0A35C; --accent-soft:#3A2C1C; --warn:#E59A86; --warn-soft:#3A221D;
+  --frame:#0B0D0C; --fig:#CBD1CD; --fig-2:#7F8984; --ground:#4A524E; color-scheme:dark }
+
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 64px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+h1{font-family:var(--f-display);font-size:clamp(28px,5vw,40px);line-height:1.15;margin:0;letter-spacing:-.01em;text-wrap:balance}
+h2{font-family:var(--f-display);font-size:24px;margin:0;text-wrap:balance}
+.lede{color:var(--muted);max-width:62ch;margin:6px 0 0}
+.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+
+/* ladder */
+.ladder{overflow-x:auto;padding-bottom:6px}
+.ladder ol{list-style:none;margin:0;padding:0;display:flex;gap:10px;min-width:max-content}
+.ladder button{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:6px;width:112px}
+.ladder button:focus-visible .fr{outline:2px solid var(--accent);outline-offset:2px}
+.ladder .lb{font-size:12.5px;line-height:1.3}
+.ladder .lb b{display:block;font-weight:600}
+.ladder .lb span{font-family:var(--f-mono);font-size:11px;color:var(--muted)}
+.fr{display:block;width:100%;aspect-ratio:16/9;max-width:100%;background:var(--frame);border-radius:3px;overflow:hidden}
+.fr svg{display:block;width:100%;height:100%}
+
+/* rules */
+.rules{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:18px 20px}
+.rules ol{margin:10px 0 0;padding-left:1.3em;display:grid;gap:6px;max-width:80ch}
+.rules code,.mono{font-family:var(--f-mono);font-size:.88em}
+.rules code{background:var(--accent-soft);padding:1px 5px;border-radius:3px}
+
+/* controls */
+.controls{display:flex;flex-direction:column;gap:12px;position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:10px;border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+#q{font:inherit;width:100%;box-sizing:border-box;padding:10px 14px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
+#q:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chips .lbl{font-size:12px;color:var(--muted);margin-right:4px;min-width:3.5em}
+.chip{font:inherit;font-size:13px;padding:4px 11px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.count{font-size:12.5px;color:var(--muted)}
+
+/* sections + cards */
+section.cat{display:flex;flex-direction:column;gap:14px}
+.cat-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.cat-head p{margin:0;color:var(--muted);font-size:13.5px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px;min-width:0;scroll-margin-top:170px}
+.card.flash{box-shadow:0 0 0 2px var(--accent)}
+.card-top{display:flex;gap:12px;align-items:flex-start}
+.card-top .fr{width:104px;flex:none}
+.glyph{width:104px;flex:none;aspect-ratio:16/9;border-radius:3px;background:var(--frame);color:var(--fig);display:grid;place-items:center;font-size:26px;font-family:var(--f-mono)}
+.names{min-width:0}
+.ko{font-weight:600;font-size:16.5px;line-height:1.3}
+.en{font-family:var(--f-mono);font-size:12.5px;color:var(--accent);margin-top:2px}
+.aka{font-size:12px;color:var(--muted);margin-top:2px}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:14px}
+dt{color:var(--muted);font-size:12px;padding-top:2px;white-space:nowrap}
+dd{margin:0;min-width:0}
+.prompt{display:flex;gap:8px;align-items:stretch;background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:8px 8px 8px 10px}
+.prompt code{flex:1;min-width:0;font-family:var(--f-mono);font-size:12.5px;line-height:1.5;overflow-wrap:anywhere}
+.copy{font:inherit;font-size:12px;flex:none;align-self:flex-start;padding:3px 9px;border-radius:4px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.copy:hover{border-color:var(--accent)}
+.copy:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.copy.done{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.note{font-size:13px;background:var(--warn-soft);color:var(--warn);border-radius:4px;padding:6px 9px}
+.moods{display:flex;flex-wrap:wrap;gap:4px}
+.moods span{font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 8px}
+.empty{color:var(--muted);padding:30px 0;text-align:center}
+
+footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:16px;display:grid;gap:6px;max-width:90ch}
+footer a{color:var(--accent)}
+@media (max-width:480px){ .card-top .fr,.glyph{width:88px} .grid{grid-template-columns:1fr} }
+@media (prefers-reduced-motion:reduce){ html{scroll-behavior:auto} }
+html{scroll-behavior:smooth}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Shot Glossary · Seedance 2.5용</div>
+    <h1>샷 이름 사전</h1>
+    <p class="lede">머릿속 그림은 있는데 이름이 안 떠오를 때 찾는 페이지입니다. 그림·느낌·한국어 설명으로 찾고, 카드의 영어 문구를 복사해 프롬프트에 붙이면 됩니다.</p>
+  </header>
+
+  <nav class="ladder" aria-label="샷 크기 사다리">
+    <ol id="ladder"></ol>
+  </nav>
+
+  <aside class="rules">
+    <div class="eyebrow">우리 테스트에서 정한 규칙</div>
+    <ol>
+      <li>카메라 움직임은 <b>시작 → 방향 → 도착</b>을 숫자로 씁니다. 예: <code>pushes in from a medium shot to a close-up over 4 seconds</code></li>
+      <li>샷 하나, 카메라 효과 하나는 <b>2초 이상</b>. 더 짧으면 무시되거나 뭉개집니다.</li>
+      <li>고정 카메라는 <code>locked-off</code>. <b>tripod</b>는 쓰지 않고, <b>still / motionless</b>는 사람이 동상처럼 굳어서 피합니다.</li>
+      <li>초 단위 타이밍은 대략만 지켜집니다. 여유 있게 뽑고 편집에서 맞춥니다.</li>
+      <li>형용사를 쌓지 말고 <b>크기 · 렌즈 · 움직임</b>을 하나씩. 한 컷에 무빙은 하나만.</li>
+      <li>슬로모션은 NEG에 둡니다. 필요하면 후반(minterpolate)에서 만듭니다.</li>
+      <li>참고 영화·감독 이름은 프롬프트에 넣지 않습니다. 이 페이지의 ‘이런 느낌’ 설명은 우리끼리 쓰는 말입니다.</li>
+    </ol>
+  </aside>
+
+  <div class="controls">
+    <input id="q" type="search" placeholder="찾기: 얼굴 꽉 / 위에서 / 뒤로 빠지는 / rack focus …" autocomplete="off" aria-label="샷 검색">
+    <div class="chips" id="catChips"><span class="lbl">분류</span></div>
+    <div class="chips" id="moodChips"><span class="lbl">느낌</span></div>
+    <div class="count" id="count"></div>
+  </div>
+
+  <main id="list"></main>
+
+  <footer>
+    <div>목록 출처: <a href="https://vvsvs.pro/cinematique" target="_blank" rel="noopener">Cinematique (VVSVS)</a>의 Camera Work · Lighting · Composition 항목과 일반 촬영 용어. 예시 영상은 그 사이트에서 직접 보세요. 그 사이트 영상은 Grok Imagine으로 만든 것이라 Seedance에서 같은 결과가 나온다는 보장은 없습니다.</div>
+    <div>카메라 문장 규칙: <a href="https://github.com/sirioberati/ai-filmmaking-camera-control-seedance-2-5" target="_blank" rel="noopener">sirioberati/ai-filmmaking-camera-control-seedance-2-5</a>와 〈용기〉 제작 중 우리 테스트.</div>
+    <div>프롬프트 문구는 그대로 쓰기보다 인물·장소 이름을 바꿔 쓰는 출발점입니다.</div>
+  </footer>
+</div>
+
+<script>
+const CATS=[
+ {k:'size',ko:'샷 크기',d:'프레임에 사람이 얼마나 들어오나'},
+ {k:'type',ko:'샷 종류',d:'누구를, 누구 시점에서 보여주나'},
+ {k:'angle',ko:'앵글',d:'카메라 높이와 기울기'},
+ {k:'move',ko:'카메라 무빙',d:'카메라가 어떻게 움직이나'},
+ {k:'lens',ko:'렌즈 · 초점',d:'화각, 심도, 초점 이동'},
+ {k:'light',ko:'조명',d:'빛의 방향과 성격'},
+ {k:'comp',ko:'구도',d:'프레임 안 배치'},
+ {k:'edit',ko:'컷 · 전환',d:'샷과 샷을 잇는 방법'}
+];
+const MOODS=['고립','불안','압도','친밀','긴장','공간 소개','깨달음','따뜻함','관찰(다큐)','속도감'];
+const S=(r,o={})=>Object.assign({t:'size',r},o);
+
+const D=[
+/* ---------- 샷 크기 ---------- */
+{c:'size',id:'els',ko:'익스트림 롱 샷',en:'Extreme wide shot (EWS / ELS)',aka:'익스트림 와이드',
+ see:'사람은 점처럼 작고 장소가 화면을 채움',use:'첫 컷, 규모, 인물이 세계 속에서 얼마나 작은지',
+ p:'extreme wide shot, the person is a small figure in the lower third of the frame, the city fills the rest',
+ m:['고립','공간 소개'],ic:S([-260,140])},
+{c:'size',id:'ws',ko:'롱 샷 / 와이드 샷',en:'Wide shot (WS / LS)',aka:'풀 피겨 + 주변',
+ see:'머리부터 발끝까지 + 주변 공간이 넉넉히',use:'인물과 장소의 관계, 동선',
+ p:'wide shot, the whole body from head to feet with room above and below, the room visible around them',
+ m:['공간 소개','관찰(다큐)'],ic:S([-45,125])},
+{c:'size',id:'full',ko:'풀 샷',en:'Full shot (FS)',aka:'전신 샷',
+ see:'머리끝에서 발끝까지 프레임 높이에 딱',use:'의상, 자세, 몸 전체 연기',
+ p:'full shot, the body from head to feet fills the frame height',ic:S([-6,106])},
+{c:'size',id:'cowboy',ko:'카우보이 샷',en:'Cowboy shot / Medium full shot',aka:'미디엄 풀, 니 샷(무릎 위)',
+ see:'허벅지 중간 또는 무릎 위부터',use:'서 있는 두세 명의 대화, 손과 몸짓이 다 보여야 할 때',
+ p:'medium full shot, framed from mid-thigh up',ic:S([-8,70])},
+{c:'size',id:'ms',ko:'미디엄 샷',en:'Medium shot (MS)',aka:'웨이스트 샷, 바스트보다 넓게',
+ see:'허리 위',use:'일반 대화, 손으로 하는 일',
+ p:'medium shot, framed from the waist up',m:['관찰(다큐)'],ic:S([-6,52])},
+{c:'size',id:'mcu',ko:'미디엄 클로즈업',en:'Medium close-up (MCU)',aka:'바스트 샷',
+ see:'가슴 위. 얼굴이 주인공이지만 어깨와 옷도 보임',use:'감정이 있는 대사, 인터뷰',
+ p:'medium close-up, framed from mid-chest up',m:['친밀'],ic:S([-4,32])},
+{c:'size',id:'cu',ko:'클로즈업',en:'Close-up (CU)',aka:'얼굴 샷',
+ see:'얼굴이 화면 대부분, 머리 위가 살짝 걸림',use:'표정 변화, 반응',
+ p:'close-up, the face fills most of the frame, the top of the head just touching the frame edge',m:['친밀','긴장'],ic:S([-2,22])},
+{c:'size',id:'choker',ko:'타이트 클로즈업',en:'Tight close-up / Choker',aka:'쵸커, 빅 클로즈업',
+ see:'이마부터 턱까지. 머리 위와 귀가 잘림',use:'결심, 숨 막히는 순간',
+ p:'tight close-up, framed from the forehead to the chin',m:['긴장','친밀'],ic:S([2.2,12.6])},
+{c:'size',id:'ecu',ko:'익스트림 클로즈업',en:'Extreme close-up (ECU / XCU)',aka:'디테일 샷',
+ see:'눈, 입, 손가락 하나처럼 한 부분만',use:'결정적 디테일, 강조',
+ p:'extreme close-up of her eyes only, nothing else of the face in frame',m:['긴장'],ic:S([5,8.6])},
+
+/* ---------- 샷 종류 ---------- */
+{c:'type',id:'est',ko:'설정 샷',en:'Establishing shot',aka:'오프닝 샷, 장소 샷',
+ see:'건물 외관이나 동네 전경',use:'장면이 바뀌어 장소를 먼저 알려줄 때',
+ p:'establishing shot of the apartment block at dusk, seen from across the street, no one close to the camera',m:['공간 소개'],ic:{t:'g',s:'▦'}},
+{c:'type',id:'master',ko:'마스터 샷',en:'Master shot',aka:'커버리지의 기준 샷',
+ see:'장면 전체(모든 인물과 공간)를 한 프레임에 처음부터 끝까지',use:'다른 컷이 실패해도 붙일 수 있는 안전판',
+ p:'master shot, both people and the whole table in one frame, held for the whole exchange',m:['관찰(다큐)'],ic:S([-30,115],{figs:[34,66]})},
+{c:'type',id:'two',ko:'투 샷',en:'Two-shot',aka:'',
+ see:'두 사람이 한 프레임에',use:'관계, 둘 사이의 거리',
+ p:'two-shot, both people side by side, framed from the waist up',m:['친밀'],ic:S([-6,56],{figs:[32,68]})},
+{c:'type',id:'three',ko:'쓰리 샷 / 그룹 샷',en:'Three-shot / Group shot',aka:'',
+ see:'세 명 이상이 한 프레임에',use:'가족, 무리',
+ p:'three-shot, the three of them framed from the knees up, the grandmother in the middle',ic:S([-8,80],{figs:[22,50,78]})},
+{c:'type',id:'ots',ko:'오버 더 숄더',en:'Over-the-shoulder (OTS)',aka:'어깨 너머 샷',
+ see:'앞사람의 어깨·뒷머리가 걸리고 그 너머 상대 얼굴',use:'대화, 마주 보는 관계',
+ p:'over-the-shoulder shot from behind the grandmother\'s left shoulder, the rider\'s face in the right half of the frame',m:['친밀'],ic:{t:'ots'}},
+{c:'type',id:'srs',ko:'샷 / 리버스 샷',en:'Shot / reverse shot',aka:'切り返し, 리버스',
+ see:'A를 본 다음 반대편에서 B를 봄',use:'대화를 두 컷으로 주고받기',
+ p:'Shot 1: over her shoulder onto his face. Hard cut. Shot 2: the reverse, over his shoulder onto her face',n:'한 생성 안에서 쓸 때는 각 샷 2초 이상',ic:{t:'g',s:'⇄'}},
+{c:'type',id:'pov',ko:'시점 샷',en:'Point-of-view shot (POV)',aka:'주관 샷',
+ see:'인물 눈으로 본 화면. 자기 손이 화면 아래에 보이기도',use:'관객을 인물 자리에 앉힐 때',
+ p:'point-of-view shot from the rider\'s eye height, his own hands holding the bag at the bottom edge of the frame',m:['긴장'],ic:{t:'g',s:'◉'}},
+{c:'type',id:'insert',ko:'인서트 샷',en:'Insert shot',aka:'디테일 인서트',
+ see:'물건이나 손 동작 하나를 따로 크게',use:'이야기에 중요한 물건 (그릇, 숟가락, 편지)',
+ p:'insert shot of the hands lifting the bowl lid, no face in frame',ic:{t:'g',s:'◫'}},
+{c:'type',id:'reaction',ko:'리액션 샷',en:'Reaction shot',aka:'',
+ see:'말하는 사람이 아니라 듣는 사람 얼굴',use:'대사의 무게를 상대 표정으로 전달',
+ p:'close-up of the grandmother listening, she does not speak, a small change in her eyes',m:['친밀'],ic:{t:'g',s:'☺'}},
+{c:'type',id:'cutaway',ko:'컷어웨이',en:'Cutaway',aka:'',
+ see:'장면 바깥의 다른 것 (창밖, 시계, 고양이)',use:'시간 경과, 숨 고르기, 편집 이음새 감추기',
+ p:'cutaway: the steam rising from the rice cooker on the counter, no people in frame',ic:{t:'g',s:'↗'}},
+
+/* ---------- 앵글 ---------- */
+{c:'angle',id:'eye',ko:'아이 레벨',en:'Eye-level shot',aka:'눈높이',
+ see:'카메라가 인물 눈높이에서 수평',use:'중립, 다큐 느낌의 기본값',
+ p:'camera at the person\'s eye height, level, not tilted',m:['관찰(다큐)'],ic:{t:'ang',k:'eye'}},
+{c:'angle',id:'high',ko:'하이 앵글',en:'High angle',aka:'부감',
+ see:'위에서 내려다봄. 인물이 작고 약해 보임',use:'무력함, 지침, 외로움',
+ p:'high angle, the camera about one metre above her eye height, looking down at about 30 degrees',m:['고립'],ic:{t:'ang',k:'high'}},
+{c:'angle',id:'low',ko:'로우 앵글',en:'Low angle',aka:'앙각',
+ see:'아래에서 올려다봄. 인물이 크고 강해 보임',use:'위엄, 결심, 거대한 건물',
+ p:'low angle, the camera at waist height looking up at his face',m:['압도'],ic:{t:'ang',k:'low'}},
+{c:'angle',id:'top',ko:'탑 샷 / 버즈아이',en:'Overhead shot / Bird\'s-eye view',aka:'탑뷰, 신의 시점',
+ see:'바로 위에서 수직으로',use:'식탁, 손 작업, 패턴, 동선 지도',
+ p:'overhead top shot, the camera straight down above the table, the bowls and hands seen from above',m:['관찰(다큐)','공간 소개'],ic:{t:'ang',k:'top'}},
+{c:'angle',id:'worm',ko:'웜즈 아이',en:'Worm\'s-eye view',aka:'극앙각',
+ see:'바닥에서 하늘을 향해',use:'까마득한 건물, 거대함',
+ p:'the camera on the ground looking almost straight up at the tower',m:['압도'],n:'높이·추락 느낌이 나기 쉬움. 〈용기〉의 SAFE 규칙과 충돌',ic:{t:'ang',k:'worm'}},
+{c:'angle',id:'dutch',ko:'더치 앵글',en:'Dutch angle / Canted angle',aka:'사선 앵글',
+ see:'수평선이 기울어짐',use:'불안, 뒤틀린 상황. 자주 쓰면 촌스러움',
+ p:'Dutch angle, the horizon tilted about 15 degrees to the right',m:['불안'],ic:S([-6,52],{tilt:-14})},
+{c:'angle',id:'front',ko:'정면 샷',en:'Frontal shot / Head-on',aka:'대칭 정면',
+ see:'인물이 렌즈를 정면으로 마주함',use:'고백, 대면, 대칭 구도',
+ p:'frontal shot, she faces the lens straight on, centered, the wall behind her parallel to the frame',m:['긴장'],ic:S([-4,32])},
+{c:'angle',id:'profile',ko:'프로필 샷',en:'Profile shot',aka:'옆모습',
+ see:'카메라가 얼굴과 90도. 옆얼굴',use:'생각에 잠김, 두 사람이 마주 보는 옆 구도',
+ p:'side profile, the camera at 90 degrees to her face, she looks toward frame left',ic:{t:'g',s:'◐'}},
+{c:'angle',id:'back',ko:'뒷모습 샷',en:'Back shot / Rear view',aka:'',
+ see:'인물 뒤에서. 인물이 보는 것을 같이 봄',use:'문 앞, 떠나는 사람, 감정 숨기기',
+ p:'from directly behind him, the back of his head in the lower center, the closed door ahead',m:['고립'],ic:{t:'g',s:'◑'}},
+
+/* ---------- 무빙 ---------- */
+{c:'move',id:'lock',ko:'고정',en:'Locked-off shot',aka:'픽스, 스태틱',
+ see:'카메라가 전혀 안 움직임',use:'다큐·인디 느낌의 기본, 연기를 보여줄 때',
+ p:'locked-off camera, no pan, no tilt, no zoom, the people move freely inside the frame',n:'tripod 금지. still / motionless는 사람이 굳음',m:['관찰(다큐)'],ic:{t:'g',s:'■'}},
+{c:'move',id:'pan',ko:'팬',en:'Pan',aka:'좌우 회전',
+ see:'카메라 자리는 그대로, 고개만 좌우로',use:'둘을 잇기, 방 둘러보기',
+ p:'the camera pans left to right about 60 degrees, from the door to the window, over 3 seconds',ic:{t:'g',s:'↔'}},
+{c:'move',id:'tilt',ko:'틸트',en:'Tilt',aka:'상하 회전',
+ see:'카메라 자리는 그대로, 고개만 위아래로',use:'발에서 얼굴로, 건물 위로',
+ p:'the camera tilts up from her shoes to her face over 3 seconds',ic:{t:'g',s:'↕'}},
+{c:'move',id:'pushin',ko:'푸시 인 / 달리 인',en:'Push in / Dolly in',aka:'다가가기',
+ see:'카메라가 인물 쪽으로 천천히 다가감',use:'깨달음, 감정이 차오름. 가장 많이 쓰는 무빙',
+ p:'the camera pushes in slowly from a medium shot to a close-up over 4 seconds',n:'약하게 나오면 후반에서 코드로 조금 더 밀기',m:['긴장','깨달음'],ic:{t:'g',s:'→◎'}},
+{c:'move',id:'pullout',ko:'풀 아웃 / 달리 아웃',en:'Pull out / Dolly out',aka:'빠지기',
+ see:'가까이서 시작해 뒤로 빠지며 주변이 드러남',use:'고립 드러내기, 엔딩',
+ p:'the camera pulls back from a close-up of the bowl to a wide shot of the whole kitchen over 5 seconds',m:['고립','공간 소개'],ic:{t:'g',s:'◎←'}},
+{c:'move',id:'track',ko:'트래킹 / 팔로우',en:'Tracking shot / Follow shot',aka:'따라가기',
+ see:'걷는 인물 옆이나 뒤를 같은 속도로',use:'이동, 계단, 복도',
+ p:'the camera follows behind him at walking pace, keeping a medium shot, along the corridor',m:['속도감'],ic:{t:'g',s:'⇉'}},
+{c:'move',id:'lead',ko:'리딩 샷',en:'Leading shot',aka:'뒤로 걸으며 찍기',
+ see:'인물 앞에서 카메라가 뒷걸음질. 얼굴이 계속 보임',use:'걸으며 하는 대사, 다가오는 결심',
+ p:'the camera moves backward in front of her as she walks toward it, keeping her in a medium shot',ic:{t:'g',s:'⇇'}},
+{c:'move',id:'truck',ko:'트럭',en:'Truck left / right',aka:'평행 이동, 래터럴',
+ see:'카메라가 벽과 나란히 옆으로 미끄러짐',use:'늘어선 것 훑기, 나란히 걷기',
+ p:'the camera trucks right along the corridor, parallel to the wall, about 3 metres over 4 seconds',ic:{t:'g',s:'⟶'}},
+{c:'move',id:'ped',ko:'붐 업 / 페데스탈',en:'Boom up / Pedestal',aka:'수직 상승·하강',
+ see:'카메라가 각도는 그대로, 높이만 오르내림',use:'식탁 높이에서 서 있는 높이로',
+ p:'the camera rises straight up one metre, from table height to standing height, over 3 seconds',ic:{t:'g',s:'⇡'}},
+{c:'move',id:'crane',ko:'크레인 샷',en:'Crane shot',aka:'지브',
+ see:'크게 올라가거나 내려오며 보통 틸트를 같이',use:'장면의 시작이나 끝, 군중 위로',
+ p:'crane shot, the camera rises from 1 metre to 6 metres above the street while tilting down to keep her in frame',m:['공간 소개'],ic:{t:'g',s:'⤴'}},
+{c:'move',id:'drone',ko:'드론 / 에어리얼',en:'Aerial shot / Drone shot',aka:'항공 샷',
+ see:'하늘에서 내려다보거나 날아 들어감',use:'도시 오프닝, 이동 경로',
+ p:'aerial shot, the camera descends from high above the rooftops toward the courtyard over 4 seconds',n:'〈용기〉에서 하강 드론은 원하는 만큼 안 내려옴. 시작·도착 높이를 숫자로',m:['공간 소개','압도'],ic:{t:'g',s:'✈'}},
+{c:'move',id:'arc',ko:'아크 / 오빗',en:'Arc shot / Orbit',aka:'360, 회전',
+ see:'카메라가 인물 주위를 원을 그리며 돎',use:'만남, 결정적 순간을 무겁게',
+ p:'the camera arcs 90 degrees around the two of them, from her side to his side, over 4 seconds, at eye height',m:['깨달음'],ic:{t:'g',s:'↻'}},
+{c:'move',id:'hand',ko:'핸드헬드',en:'Handheld',aka:'들고 찍기',
+ see:'가볍게 흔들리는 사람 손의 카메라',use:'다큐 느낌, 현장감, 불안',
+ p:'handheld camera at shoulder height, light natural sway, follows her loosely',m:['관찰(다큐)','불안'],ic:{t:'g',s:'≈'}},
+{c:'move',id:'steady',ko:'스테디캠 / 짐벌',en:'Steadicam / Gimbal shot',aka:'플로팅',
+ see:'흔들림 없이 떠서 따라가는 움직임',use:'문을 지나 방으로 들어가는 긴 이동',
+ p:'smooth floating camera following him through the door into the dark room',n:'장비 이름보다 “smooth floating camera” 같은 효과 설명이 안전',ic:{t:'g',s:'∿'}},
+{c:'move',id:'whip',ko:'위프 팬',en:'Whip pan',aka:'스위시 팬',
+ see:'아주 빠른 팬, 중간이 모션 블러로 번짐',use:'시선 전환, 컷 대신 장면 넘기기',
+ p:'whip pan from her face to the door, motion blur during the turn, then the door holds steady for 2 seconds',n:'효과 뒤에 2초 이상 머물 자리를 줘야 함',m:['속도감'],ic:{t:'g',s:'⇶'}},
+{c:'move',id:'crash',ko:'크래시 줌',en:'Crash zoom / Snap zoom',aka:'급줌',
+ see:'광각에서 얼굴로 순식간에 줌',use:'충격, 코미디. 한 편에 한 번 정도',
+ p:'fast zoom in from a wide shot to her face in under a second, then held',m:['속도감'],ic:{t:'g',s:'⊕'}},
+{c:'move',id:'zoom',ko:'슬로 줌',en:'Slow zoom',aka:'광학 줌',
+ see:'카메라는 그대로, 화각만 천천히 좁아짐. 원근은 안 변함',use:'70년대 영화 느낌, 관찰자의 시선',
+ p:'slow optical zoom in over 6 seconds, the camera itself does not move',m:['관찰(다큐)','긴장'],ic:{t:'g',s:'⊙'}},
+{c:'move',id:'vertigo',ko:'버티고 / 달리 줌',en:'Dolly zoom / Vertigo effect',aka:'트롬보네 샷',
+ see:'인물 크기는 그대로인데 배경만 늘어나거나 빨려 들어감',use:'충격적 깨달음, 현기증',
+ p:'dolly zoom: the camera moves backward while zooming in, her face stays the same size and the background stretches away',m:['깨달음','불안'],n:'높은 곳과 같이 쓰면 아찔함이 커짐',ic:{t:'g',s:'⇲⇱'}},
+{c:'move',id:'reveal',ko:'리빌 샷',en:'Reveal shot',aka:'',
+ see:'가려진 앞 물체를 지나며 뒤의 것이 드러남',use:'숨겨둔 인물·장소 공개',
+ p:'the camera slides right past the concrete pillar to reveal the courtyard and the two of them standing in it',m:['깨달음','공간 소개'],ic:{t:'g',s:'▌→'}},
+{c:'move',id:'oner',ko:'롱테이크 / 원 테이크',en:'Oner / Long take',aka:'원신 원컷',
+ see:'컷 없이 한 번에 이어지는 샷',use:'공간 연속성, 몰입',
+ p:'one continuous take, no cuts, the camera follows her from the corridor into the kitchen',n:'긴 생성은 공간이 무너지기 쉬움. 16초 안에서 동작 2개 이하',ic:{t:'g',s:'━'}},
+{c:'move',id:'slowmo',ko:'슬로모션',en:'Slow motion',aka:'고속 촬영',
+ see:'동작이 느리게',use:'결정적 순간 늘리기',
+ p:'(프롬프트에 쓰지 않음 — NEG에 slow motion)',n:'우리는 NEG에 둠. 필요하면 후반 minterpolate로 꼬리만 늘림',ic:{t:'g',s:'⏸'}},
+{c:'move',id:'lapse',ko:'타임랩스',en:'Time-lapse',aka:'저속 촬영',
+ see:'시간이 빨리 흐름 (구름, 해, 사람들)',use:'하루가 지남, 도시의 흐름',
+ p:'time-lapse from afternoon to night over the apartment blocks, windows lighting up one by one, the camera locked-off',m:['공간 소개'],ic:{t:'g',s:'⧗'}},
+
+/* ---------- 렌즈·초점 ---------- */
+{c:'lens',id:'wide',ko:'광각 렌즈',en:'Wide-angle lens (14–28mm)',aka:'',
+ see:'넓게 담기고 가까운 것이 커 보임, 가장자리가 휨',use:'좁은 방, 몰입, 가까이 다가간 얼굴',
+ p:'24mm wide lens close to her, the small room visible around her, slight stretch at the edges',ic:{t:'g',s:'◁▷'}},
+{c:'lens',id:'normal',ko:'표준 렌즈',en:'Normal lens (35–50mm)',aka:'',
+ see:'눈으로 보는 것과 비슷',use:'다큐, 자연스러움의 기본값',
+ p:'35mm lens feel, natural perspective',m:['관찰(다큐)'],ic:{t:'g',s:'○'}},
+{c:'lens',id:'tele',ko:'망원 압축',en:'Telephoto compression (85–200mm)',aka:'롱 렌즈',
+ see:'배경이 바짝 붙어 보이고 흐림',use:'군중 속 한 사람, 멀리서 훔쳐보기',
+ p:'long lens from across the street, about 135mm, the buildings behind him compressed close, the background soft',m:['고립','관찰(다큐)'],ic:{t:'g',s:'▭'}},
+{c:'lens',id:'shallow',ko:'얕은 심도',en:'Shallow depth of field',aka:'아웃포커스, 보케',
+ see:'인물만 선명, 배경이 뭉개짐',use:'인물에 집중, 친밀',
+ p:'shallow depth of field, only her eyes sharp, the background soft',m:['친밀'],ic:{t:'g',s:'◉'}},
+{c:'lens',id:'deep',ko:'딥 포커스',en:'Deep focus',aka:'팬 포커스',
+ see:'앞에서 뒤까지 다 선명',use:'앞 인물과 뒤 인물을 동시에, 공간 관계',
+ p:'deep focus, the bowl in the foreground and the door in the background both sharp',ic:{t:'g',s:'▤'}},
+{c:'lens',id:'rack',ko:'랙 포커스',en:'Rack focus / Focus pull',aka:'초점 이동',
+ see:'초점이 앞 물체에서 뒤 인물로 (또는 반대로) 넘어감',use:'시선을 옮기기, 둘을 연결',
+ p:'rack focus from the spoon in the foreground to her face in the background over 2 seconds',n:'초점 이동도 효과 하나 = 2초 이상',m:['깨달음'],ic:{t:'g',s:'◌→●'}},
+{c:'lens',id:'macro',ko:'매크로',en:'Macro shot',aka:'접사',
+ see:'아주 작은 것을 아주 크게 (밥알, 김)',use:'질감, 음식',
+ p:'macro shot of the rice grains, steam rising, shallow focus',m:['따뜻함'],ic:{t:'g',s:'✱'}},
+{c:'lens',id:'anam',ko:'아나모픽 룩',en:'Anamorphic look',aka:'시네마스코프',
+ see:'타원형 보케, 가로로 길게 퍼지는 플레어, 와이드 화면',use:'영화 같은 질감',
+ p:'anamorphic look, oval bokeh, a faint horizontal flare from the street lamp',n:'과하면 광고 같아짐. 플레어는 한 개만',ic:{t:'g',s:'⬭'}},
+
+/* ---------- 조명 ---------- */
+{c:'light',id:'window',ko:'창가 자연광',en:'Soft window light',aka:'자연광',
+ see:'창 한쪽에서 들어오는 부드러운 빛',use:'다큐·인디의 기본, 집 안',
+ p:'soft daylight from a window at frame left, no other light source, the far side of her face in gentle shadow',m:['관찰(다큐)','따뜻함'],ic:{t:'g',s:'▯◗'}},
+{c:'light',id:'practical',ko:'실용 조명',en:'Practical lighting',aka:'프랙티컬',
+ see:'화면에 보이는 스탠드·형광등·간판이 실제 광원',use:'밤 실내, 현실감',
+ p:'lit only by the lamps visible in the frame: one table lamp and the light from the hallway',m:['관찰(다큐)'],ic:{t:'g',s:'💡'}},
+{c:'light',id:'rembrandt',ko:'렘브란트 조명',en:'Rembrandt lighting',aka:'',
+ see:'어두운 쪽 뺨에 작은 빛 삼각형',use:'초상, 무게감',
+ p:'one soft light high and to the side, a small triangle of light on her shadowed cheek',ic:{t:'g',s:'◭'}},
+{c:'light',id:'lowkey',ko:'로우키 / 키아로스쿠로',en:'Low-key / Chiaroscuro',aka:'명암 대비',
+ see:'화면 대부분이 어둡고 빛 한 줄기',use:'밤, 비밀, 긴장',
+ p:'low-key lighting, most of the frame in deep shadow, a single light on his face from the side',m:['긴장'],ic:{t:'g',s:'◧'}},
+{c:'light',id:'highkey',ko:'하이키',en:'High-key lighting',aka:'',
+ see:'밝고 그림자가 적음',use:'밝은 낮, 꿈, 희망 (광고처럼 보일 위험)',
+ p:'bright even daylight, soft and low-contrast, few shadows',n:'광택 조명 NEG와 같이 쓸 것',ic:{t:'g',s:'□'}},
+{c:'light',id:'back',ko:'역광 / 실루엣',en:'Backlight / Silhouette',aka:'',
+ see:'뒤에서 빛이 와 인물이 어둡게',use:'정체를 숨김, 문 앞 등장',
+ p:'backlit against the bright doorway, he is a dark silhouette, no detail on his face',m:['고립','긴장'],ic:{t:'g',s:'●◌'}},
+{c:'light',id:'rim',ko:'림 라이트',en:'Rim light',aka:'엣지 라이트, 헤어 라이트',
+ see:'머리와 어깨 가장자리에 빛 테두리',use:'어두운 배경에서 인물 분리',
+ p:'a thin rim of warm light on her hair and shoulders from behind',ic:{t:'g',s:'◯'}},
+{c:'light',id:'top',ko:'탑 라이트',en:'Top light',aka:'머리 위 조명',
+ see:'바로 위 전구 하나, 눈이 그늘에',use:'취조실, 고립, 낡은 계단',
+ p:'a single bare bulb directly overhead, her eyes in shadow, light falling on her shoulders',m:['고립','불안'],ic:{t:'g',s:'⌒'}},
+{c:'light',id:'golden',ko:'골든 아워',en:'Golden hour',aka:'매직 아워(넓게)',
+ see:'낮은 해의 따뜻한 빛, 긴 그림자',use:'회상, 따뜻함',
+ p:'low warm sun from frame right, long soft shadows across the floor',m:['따뜻함'],ic:{t:'g',s:'◒'}},
+{c:'light',id:'blue',ko:'블루 아워',en:'Blue hour',aka:'',
+ see:'해 진 직후 짙은 파란 하늘 + 켜진 창문',use:'퇴근, 도시의 쓸쓸함',
+ p:'blue hour, deep blue sky, warm lit windows in the apartment blocks',m:['고립'],ic:{t:'g',s:'◓'}},
+{c:'light',id:'mixed',ko:'혼합광',en:'Mixed color temperature',aka:'',
+ see:'차가운 형광등 + 따뜻한 스탠드처럼 두 색',use:'도시 밤, 두 세계의 대비',
+ p:'cool fluorescent light from above the corridor, warm lamp light spilling from the open door',ic:{t:'g',s:'◐'}},
+{c:'light',id:'volumetric',ko:'빛줄기',en:'Volumetric light / God rays',aka:'',
+ see:'먼지·김 속에 보이는 빛의 기둥',use:'높은 창, 부엌 김',
+ p:'light beams through the dusty air from the high window',n:'과하면 AI 티가 남. 김이나 먼지 원인을 같이 쓰기',ic:{t:'g',s:'⟋⟋'}},
+
+/* ---------- 구도 ---------- */
+{c:'comp',id:'thirds',ko:'삼분할',en:'Rule of thirds',aka:'',
+ see:'인물을 3등분 선 위에',use:'기본 구도',
+ p:'she stands on the left third line of the frame, looking right into the empty space',ic:{t:'thirds'}},
+{c:'comp',id:'sym',ko:'대칭 / 중앙 구도',en:'Symmetrical / Centered framing',aka:'',
+ see:'정중앙 인물, 좌우가 거울처럼',use:'의식, 대면, 정돈된 세계',
+ p:'symmetrical frame, she stands dead center, the corridor vanishing straight behind her',m:['긴장'],ic:{t:'sym'}},
+{c:'comp',id:'lead',ko:'리드 룸',en:'Lead room / Nose room',aka:'시선 여백',
+ see:'인물이 보는 방향에 여백',use:'자연스러움. 반대로 두면 갇힌 느낌',
+ p:'more empty space in front of his face than behind his head',ic:{t:'g',s:'◖  '}},
+{c:'comp',id:'neg',ko:'네거티브 스페이스',en:'Negative space',aka:'여백 구도',
+ see:'인물은 작게 한쪽, 나머지는 빈 벽·하늘',use:'외로움, 고요',
+ p:'she is small in the lower right corner, the empty concrete wall fills the rest of the frame',m:['고립'],ic:S([-160,110],{figs:[150]})},
+{c:'comp',id:'fif',ko:'프레임 인 프레임',en:'Frame within a frame',aka:'',
+ see:'문틀·창문 안에 인물',use:'갇힘, 엿보기',
+ p:'seen through the open doorway, the door frame borders the shot on all four sides',m:['고립','관찰(다큐)'],ic:{t:'fif'}},
+{c:'comp',id:'dirty',ko:'더티 프레임',en:'Dirty frame / Foreground framing',aka:'전경 걸치기',
+ see:'앞에 흐릿한 어깨·기둥이 걸림',use:'엿보는 느낌, 깊이',
+ p:'the out-of-focus edge of a concrete pillar in the left foreground, the two of them sharp beyond it',m:['관찰(다큐)'],ic:{t:'g',s:'▌◎'}},
+{c:'comp',id:'lines',ko:'리딩 라인',en:'Leading lines',aka:'',
+ see:'난간·복도·길이 시선을 인물에게 모음',use:'복도, 계단, 철로',
+ p:'the handrail and the floor lines lead from the bottom corners of the frame to her',ic:{t:'lines'}},
+{c:'comp',id:'layers',ko:'깊이 레이어',en:'Foreground / midground / background',aka:'',
+ see:'앞·중간·뒤에 각각 무언가',use:'공간감, 동시에 일어나는 일',
+ p:'the rice cooker in the foreground, the grandmother at the table in the middle, the door at the back',ic:{t:'g',s:'▁▃▅'}},
+{c:'comp',id:'head',ko:'헤드룸',en:'Headroom',aka:'',
+ see:'머리 위 여백. 많으면 작아 보이고, 없으면 답답',use:'클로즈업 크기 조절',
+ p:'little headroom, the top of her head just inside the frame',ic:{t:'g',s:'⌐'}},
+
+/* ---------- 컷·전환 ---------- */
+{c:'edit',id:'hard',ko:'하드 컷',en:'Hard cut',aka:'스트레이트 컷',
+ see:'다음 샷으로 바로',use:'한 생성 안에 여러 샷을 나눌 때 우리 표준',
+ p:'Hard cut.',n:'각 샷 2초 이상, 샷마다 크기·각도를 다르게',ic:{t:'g',s:'|'}},
+{c:'edit',id:'match',ko:'매치 컷',en:'Match cut',aka:'',
+ see:'모양·동작이 같은 두 샷을 이음 (둥근 그릇 → 둥근 해)',use:'시간·공간 점프를 우아하게',
+ p:'Match cut: the round bowl seen from above becomes the round skylight seen from below, same position in frame',m:['깨달음'],ic:{t:'g',s:'○|○'}},
+{c:'edit',id:'jump',ko:'점프 컷',en:'Jump cut',aka:'',
+ see:'같은 앵글에서 시간만 툭 건너뜀',use:'기다림, 초조함, 시간 흐름',
+ p:'(편집에서 만듦 — 같은 고정 샷의 앞뒤를 잘라 붙임)',m:['불안'],ic:{t:'g',s:'▮▯▮'}},
+{c:'edit',id:'smash',ko:'스매시 컷',en:'Smash cut',aka:'',
+ see:'조용함 → 시끄러움처럼 급격히 바뀜',use:'충격, 웃음',
+ p:'(편집에서 만듦)',ic:{t:'g',s:'‖'}},
+{c:'edit',id:'jl',ko:'J컷 / L컷',en:'J-cut / L-cut',aka:'사운드 선행·후행',
+ see:'J: 다음 장면 소리가 먼저. L: 앞 장면 소리가 남음',use:'자연스러운 대화 연결',
+ p:'(편집에서 만듦 — 다빈치에서 오디오만 앞뒤로 늘림)',ic:{t:'g',s:'J L'}},
+{c:'edit',id:'dissolve',ko:'디졸브',en:'Cross dissolve',aka:'오버랩',
+ see:'두 장면이 겹치며 바뀜',use:'긴 시간 경과, 회상',
+ p:'(편집에서 만듦)',ic:{t:'g',s:'◧◨'}},
+{c:'edit',id:'fade',ko:'페이드 아웃',en:'Fade to black',aka:'',
+ see:'화면이 천천히 검게',use:'엔딩, 장 끝 (〈용기〉 엔딩)',
+ p:'(편집에서 만듦)',ic:{t:'g',s:'▓░'}}
+];
+
+/* ---------- icons ---------- */
+const NS='http://www.w3.org/2000/svg';
+function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);parent&&parent.appendChild(e);return e}
+function figure(g,x,fill){
+  el('rect',{x:x-6,y:13,width:12,height:4,fill,rx:1},g);              // neck/shoulder top
+  el('rect',{x:x-13,y:15,width:26,height:36,rx:7,fill},g);            // torso
+  el('rect',{x:x-11,y:48,width:9.5,height:52,rx:3,fill},g);           // legs
+  el('rect',{x:x+1.5,y:48,width:9.5,height:52,rx:3,fill},g);
+  el('rect',{x:x-17,y:18,width:5,height:30,rx:2.5,fill},g);           // arms
+  el('rect',{x:x+12,y:18,width:5,height:30,rx:2.5,fill},g);
+  el('circle',{cx:x,cy:7,r:6.5,fill},g);                              // head
+  el('circle',{cx:x-2.4,cy:6.6,r:.75,fill:'var(--frame)'},g);        // eyes
+  el('circle',{cx:x+2.4,cy:6.6,r:.75,fill:'var(--frame)'},g);
+}
+function svgFor(ic){
+  const svg=el('svg',{'aria-hidden':'true'});
+  if(ic.t==='size'){
+    const [a,b]=ic.r,h=b-a,w=h*16/9,figs=ic.figs||[50],cx=figs.length>1&&!ic.center?(Math.min(...figs)+Math.max(...figs))/2:50;
+    let vx=cx-w/2; if(figs.length===1&&figs[0]!==50){vx=figs[0]-w*0.82}
+    svg.setAttribute('viewBox',`${vx} ${a} ${w} ${h}`);
+    const g=el('g',ic.tilt?{transform:`rotate(${ic.tilt} ${vx+w/2} ${a+h/2})`}:{},svg);
+    if(ic.tilt) el('rect',{x:vx-w,y:a-h,width:w*3,height:h*3,fill:'var(--frame)'},g);
+    el('line',{x1:vx-w,y1:100,x2:vx+2*w,y2:100,stroke:'var(--ground)','stroke-width':1.2,'vector-effect':'non-scaling-stroke'},g);
+    figs.forEach((x,i)=>figure(g,x,i%2&&figs.length===3?'var(--fig-2)':'var(--fig)'));
+    return svg;
+  }
+  svg.setAttribute('viewBox','0 0 160 90');
+  if(ic.t==='ang'){
+    el('line',{x1:0,y1:84,x2:160,y2:84,stroke:'var(--ground)','stroke-width':1},svg);
+    const g=el('g',{transform:'translate(88 22) scale(.62)'},svg); figure(g,50,'var(--fig)');
+    const P={eye:[22,27,113,26.5],high:[30,6,113,30],low:[28,72,113,32],top:[119,4,119,18],worm:[100,83,117,30]}[ic.k];
+    el('line',{x1:P[0],y1:P[1],x2:P[2],y2:P[3],stroke:'var(--accent)','stroke-width':1.4,'stroke-dasharray':'3 3'},svg);
+    el('circle',{cx:P[0],cy:P[1],r:5,fill:'var(--accent)'},svg);
+    return svg;
+  }
+  const L=(x1,y1,x2,y2,o={})=>el('line',Object.assign({x1,y1,x2,y2,stroke:'var(--fig-2)','stroke-width':1},o),svg);
+  if(ic.t==='thirds'){L(53,0,53,90);L(107,0,107,90);L(0,30,160,30);L(0,60,160,60);const g=el('g',{transform:'translate(30 20) scale(.62)'},svg);figure(g,37,'var(--fig)')}
+  if(ic.t==='sym'){L(80,0,80,90,{'stroke-dasharray':'2 3'});[[0,0,62,36],[160,0,98,36],[0,90,62,58],[160,90,98,58]].forEach(p=>L(...p));el('rect',{x:62,y:36,width:36,height:22,fill:'none',stroke:'var(--fig-2)'},svg);const g=el('g',{transform:'translate(64 33) scale(.25)'},svg);figure(g,64,'var(--fig)')}
+  if(ic.t==='lines'){L(0,90,74,40,{'stroke-width':1.5});L(160,90,92,40,{'stroke-width':1.5});L(0,70,72,38);L(160,70,94,38);const g=el('g',{transform:'translate(70 18) scale(.36)'},svg);figure(g,30,'var(--fig)')}
+  if(ic.t==='fif'){el('rect',{x:0,y:0,width:160,height:90,fill:'var(--fig-2)',opacity:.35},svg);el('rect',{x:56,y:10,width:48,height:80,fill:'var(--frame)'},svg);const g=el('g',{transform:'translate(63 30) scale(.55)'},svg);figure(g,30,'var(--fig)')}
+  if(ic.t==='ots'){const g=el('g',{transform:'translate(78 12) scale(1.1)'},svg);figure(g,30,'var(--fig)');el('ellipse',{cx:22,cy:96,rx:44,ry:38,fill:'var(--fig-2)'},svg);el('circle',{cx:30,cy:42,r:22,fill:'var(--fig-2)'},svg)}
+  return svg;
+}
+function iconNode(ic){
+  if(!ic) return null;
+  if(ic.t==='g'){const d=document.createElement('div');d.className='glyph';d.textContent=ic.s;d.setAttribute('aria-hidden','true');return d}
+  const s=document.createElement('span');s.className='fr';s.appendChild(svgFor(ic));return s;
+}
+
+/* ---------- render ---------- */
+const state={q:'',cat:'all',mood:null};
+const list=document.getElementById('list');
+function mk(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+
+function copyText(btn,code){
+  const t=code.textContent;
+  const ok=()=>{btn.textContent='복사됨';btn.classList.add('done');setTimeout(()=>{btn.textContent='복사';btn.classList.remove('done')},1400)};
+  const fallback=()=>{const r=document.createRange();r.selectNodeContents(code);const s=getSelection();s.removeAllRanges();s.addRange(r);btn.textContent='선택됨 · ⌘C';setTimeout(()=>btn.textContent='복사',1800)};
+  try{navigator.clipboard.writeText(t).then(ok,fallback)}catch(e){fallback()}
+}
+
+function card(d){
+  const c=mk('article','card');c.id='shot-'+d.id;
+  const top=mk('div','card-top');const ic=iconNode(d.ic);if(ic)top.appendChild(ic);
+  const nm=mk('div','names');nm.appendChild(mk('div','ko',d.ko));nm.appendChild(mk('div','en',d.en));if(d.aka)nm.appendChild(mk('div','aka',d.aka));
+  top.appendChild(nm);c.appendChild(top);
+  const dl=mk('dl');[['보이는 것',d.see],['언제',d.use]].forEach(([k,v])=>{dl.appendChild(mk('dt',null,k));dl.appendChild(mk('dd',null,v))});c.appendChild(dl);
+  const pr=mk('div','prompt');const code=mk('code',null,d.p);pr.appendChild(code);
+  if(!d.p.startsWith('(')){const b=mk('button','copy','복사');b.type='button';b.setAttribute('aria-label',d.ko+' 문구 복사');b.addEventListener('click',()=>copyText(b,code));pr.appendChild(b)}
+  c.appendChild(pr);
+  if(d.n)c.appendChild(mk('div','note',d.n));
+  if(d.m&&d.m.length){const ms=mk('div','moods');d.m.forEach(x=>ms.appendChild(mk('span',null,x)));c.appendChild(ms)}
+  return c;
+}
+
+const norm=s=>s.toLowerCase().replace(/\s+/g,'');
+D.forEach(d=>d._t=norm([d.ko,d.en,d.aka,d.see,d.use,d.p,d.n||'',(d.m||[]).join(' ')].join(' ')));
+
+function render(){
+  list.replaceChildren();
+  const q=norm(state.q);let n=0;
+  CATS.forEach(cat=>{
+    if(state.cat!=='all'&&state.cat!==cat.k)return;
+    const items=D.filter(d=>d.c===cat.k&&(!q||d._t.includes(q))&&(!state.mood||(d.m||[]).includes(state.mood)));
+    if(!items.length)return;n+=items.length;
+    const sec=mk('section','cat');sec.id='cat-'+cat.k;
+    const h=mk('div','cat-head');h.appendChild(mk('h2',null,cat.ko));h.appendChild(mk('p',null,cat.d));sec.appendChild(h);
+    const g=mk('div','grid');items.forEach(d=>g.appendChild(card(d)));sec.appendChild(g);list.appendChild(sec);
+  });
+  if(!n)list.appendChild(mk('div','empty','맞는 항목이 없습니다. 더 짧은 말로 찾거나 느낌 필터를 풀어보세요.'));
+  document.getElementById('count').textContent=`${n}개 / 전체 ${D.length}개`;
+}
+
+function chips(wrapId,items,key){
+  const w=document.getElementById(wrapId);
+  items.forEach(([val,label])=>{const b=mk('button','chip',label);b.type='button';b.dataset.v=val;
+    b.setAttribute('aria-pressed',String(state[key]===val));
+    b.addEventListener('click',()=>{state[key]=(key==='mood'&&state[key]===val)?null:val;
+      w.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',String(state[key]===x.dataset.v)));
+      try{localStorage.setItem('shotdict-'+key,state[key]??'')}catch(e){}
+      render()});
+    w.appendChild(b)});
+}
+try{const c=localStorage.getItem('shotdict-cat');if(c&&(c==='all'||CATS.some(x=>x.k===c)))state.cat=c}catch(e){}
+chips('catChips',[['all','전체'],...CATS.map(c=>[c.k,c.ko])],'cat');
+chips('moodChips',MOODS.map(m=>[m,m]),'mood');
+document.getElementById('q').addEventListener('input',e=>{state.q=e.target.value;render()});
+
+/* ladder */
+const lad=document.getElementById('ladder');
+['els','ws','full','cowboy','ms','mcu','cu','choker','ecu'].forEach(id=>{
+  const d=D.find(x=>x.id===id);const li=mk('li');const b=mk('button');b.type='button';
+  b.appendChild(iconNode(d.ic));const lb=mk('div','lb');lb.appendChild(mk('b',null,d.ko));lb.appendChild(mk('span',null,d.en.split('(')[1]?d.en.split('(')[1].replace(')',''):d.en));b.appendChild(lb);
+  b.addEventListener('click',()=>{
+    if(state.cat!=='all'&&state.cat!=='size'||state.q||state.mood){state.cat='all';state.q='';state.mood=null;document.getElementById('q').value='';
+      document.querySelectorAll('#catChips .chip').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.v==='all')));
+      document.querySelectorAll('#moodChips .chip').forEach(x=>x.setAttribute('aria-pressed','false'));render()}
+    const t=document.getElementById('shot-'+id);if(t){t.scrollIntoView({block:'center'});t.classList.add('flash');setTimeout(()=>t.classList.remove('flash'),1200)}
+  });
+  li.appendChild(b);lad.appendChild(li)});
+render();
+</script>
