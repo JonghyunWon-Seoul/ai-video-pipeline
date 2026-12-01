@@ -1,41 +1,49 @@
-"""잔향(JANHYANG) J-15 광고 「합주실의 밤」 프리비즈 블록아웃.
+"""잔향(JANHYANG) J-15 광고 「합주실의 밤」 프리비즈 블록아웃 v2.
 
 Blender 5.x에서 실행한다 (Scripting 탭 또는 mcp-for-blender).
 - 합주실 4.5 x 3.5 x 2.6 m, 문은 남쪽 벽 가운데 (문 0.9 x 2.05 m, 창 0.30 x 0.40 m, 바닥에서 1.4 m)
 - 복도 1.6 x 10 x 2.4 m, 합주실 문이 복도의 막다른 끝 벽이 된다
-- 인물은 높이가 맞는 회색 프록시 (A 기타리스트 앉음, B 드러머, C 베이시스트)
+- 공연장 (x 20 근처에 따로): 객석 6 x 5 m, 무대 6 x 2.5 m, 무대 높이 0.95 m(허리), 천장 3.3 m
+- 인물은 키가 맞는 프록시 (A 기타리스트, B 드러머, C 베이시스트, 객석 관객)
 - 샷마다 카메라를 만들고 타임라인 마커로 카메라를 바꿔 30초 애니매틱 한 줄로 이어 붙인다
 
-좌표: 미터, Z 위, X 동쪽(방에서 문을 보고 섰을 때 왼쪽), Y 북쪽(방 안쪽). 복도는 Y가 음수.
+좌표: 미터, Z 위, Y 북쪽(합주실 안쪽, 공연장은 무대 쪽). 복도는 Y가 음수.
+v2 변경: S1 베이시스트 클로즈업 추가, S4 로우앵글 앰프+기타리스트, 드러머 3초,
+문창 풀아웃 대신 공연장 2컷(헤드 액션캠, 객석 드러머 부감).
 """
 import bpy
 import math
 from mathutils import Vector
 
 FPS = 24
-# 샷 구간 (시작 프레임, 끝 프레임) — 30초 = 720프레임, END는 후반에서 붙인다
+# 샷 구간 (시작, 끝 프레임). 30초 = 720프레임, END(649–720)는 후반에서 붙인다
 SHOTS = {
-    "S1": (1, 72),     # 3s 베이시스트가 복도로 나감 (와이드 고정)
-    "S2": (73, 144),   # 3s 스위치·램프 매크로
-    "S3": (145, 240),  # 4s 첫 코드, 미디엄→클로즈업 푸시인
-    "S4": (241, 360),  # 5s 180도 아크 (히어로)
-    "S5": (361, 480),  # 5s 문 앞에 멈춘 드러머 (핸드헬드)
-    "S6": (481, 576),  # 4s 손가락과 노브 클로즈업
-    "S7": (577, 648),  # 3s 문창 너머 → 복도 끝 풀아웃 3m
+    "S1": (1, 48),     # 2s 베이시스트 클로즈업 "나 먼저 간다"
+    "S2": (49, 120),   # 3s 와이드, 복도로 걸어 나감
+    "S3": (121, 192),  # 3s 스위치·램프 매크로
+    "S4": (193, 288),  # 4s 로우앵글: 앞에 J-15, 뒤에 숨 고르는 기타리스트
+    "S5": (289, 384),  # 4s 180도 아크 (히어로)
+    "S6": (385, 456),  # 3s 문 앞에 멈춘 드러머 (핸드헬드)
+    "S7": (457, 528),  # 3s 손가락 → 노브 틸트 다운 + 랙 포커스
+    "S8": (529, 576),  # 2s 공연장, 기타 헤드에 단 액션캠
+    "S9": (577, 648),  # 3s 공연장 부감, 객석에서 보는 드러머
 }
+VENUE_X = 20.0
 
 GREY = (0.55, 0.55, 0.55, 1)
 WALL = (0.50, 0.52, 0.53, 1)
 CORR_WALL = (0.56, 0.58, 0.60, 1)
 FLOOR = (0.22, 0.22, 0.23, 1)
 DOOR = (0.45, 0.53, 0.60, 1)
-GLASS = (0.75, 0.85, 0.90, 1)
 CREAM = (0.90, 0.86, 0.74, 1)
 GRILLE = (0.42, 0.28, 0.18, 1)
 METAL = (0.78, 0.78, 0.80, 1)
 BLACK = (0.06, 0.06, 0.06, 1)
 TUBE = (0.95, 0.97, 1.0, 1)
 SKIN = (0.85, 0.72, 0.62, 1)
+VENUE_DARK = (0.05, 0.05, 0.06, 1)
+LAMP_OFF = (0.25, 0.05, 0.05, 1)
+LAMP_ON = (1.0, 0.15, 0.1, 1)
 
 
 def reset():
@@ -165,26 +173,26 @@ def build_corridor():
 
 
 # ---------------------------------------------------------------- 소품
-def build_j15():
-    # J-15: 폭 0.50, 깊이 0.24, 높이 0.42. 앞면이 로컬 -Y
-    root = empty("J15", (2.95, 1.75, 0))
+def build_j15(prefix, loc, rot_deg, lamp_on=False):
+    """J-15: 폭 0.50, 깊이 0.24, 높이 0.42. 앞면이 로컬 -Y. 노브 3개, 토글, 램프, 뒤쪽 진공관."""
+    root = empty(prefix, loc)
     p = [
-        box("J15_Cab", -0.25, 0.25, -0.12, 0.12, 0.02, 0.44, CREAM),
-        box("J15_Grille", -0.22, 0.22, -0.125, -0.12, 0.05, 0.33, GRILLE),
-        box("J15_Panel", -0.22, 0.22, -0.125, -0.12, 0.345, 0.405, METAL),
-        box("J15_Handle", -0.08, 0.08, -0.015, 0.015, 0.44, 0.47, BLACK),
+        box(f"{prefix}_Cab", -0.25, 0.25, -0.12, 0.12, 0.02, 0.44, CREAM),
+        box(f"{prefix}_Grille", -0.22, 0.22, -0.125, -0.12, 0.05, 0.33, GRILLE),
+        box(f"{prefix}_Panel", -0.22, 0.22, -0.125, -0.12, 0.345, 0.405, METAL),
+        box(f"{prefix}_Handle", -0.08, 0.08, -0.015, 0.015, 0.44, 0.47, BLACK),
     ]
     for k, x in enumerate([-0.12, -0.05, 0.02]):
-        p.append(cyl(f"J15_Knob{k}", (x, -0.135, 0.375), 0.018, 0.025, rot=(math.pi / 2, 0, 0), color=BLACK))
-    p.append(cyl("J15_Switch", (0.11, -0.135, 0.375), 0.006, 0.03, rot=(math.pi / 2, 0, 0), color=METAL))
-    lamp = sphere("J15_Lamp", (0.17, -0.13, 0.375), 0.012, color=(0.25, 0.05, 0.05, 1))
+        p.append(cyl(f"{prefix}_Knob{k}", (x, -0.135, 0.375), 0.018, 0.025, rot=(math.pi / 2, 0, 0), color=BLACK))
+    p.append(cyl(f"{prefix}_Switch", (0.11, -0.135, 0.375), 0.006, 0.03, rot=(math.pi / 2, 0, 0), color=METAL))
+    lamp = sphere(f"{prefix}_Lamp", (0.17, -0.13, 0.375), 0.012, color=LAMP_ON if lamp_on else LAMP_OFF)
     p.append(lamp)
     for k, x in enumerate([-0.06, 0.0, 0.06]):
-        p.append(cyl(f"J15_Tube{k}", (x, 0.08, 0.36), 0.015, 0.06, color=(0.5, 0.45, 0.4, 1)))
+        p.append(cyl(f"{prefix}_Tube{k}", (x, 0.08, 0.36), 0.015, 0.06, color=(0.5, 0.45, 0.4, 1)))
     for o in p:
         o.location += root.location
         parent_keep(o, root)
-    root.rotation_euler.z = math.radians(-40)  # 앞면이 남서쪽(기타리스트와 문 사이)을 향함
+    root.rotation_euler.z = math.radians(rot_deg)
     return root, lamp
 
 
@@ -256,16 +264,50 @@ def beam(name, p0, p1, w, h, color, c="People"):
     return o
 
 
-def build_guitar(parent):
-    """무릎 위 기타 (월드 좌표, A가 (2.25, 2.0)에 남쪽을 보고 앉았을 때 기준).
-    바디는 오른쪽 허벅지 위, 넥은 왼쪽(+X)으로 올라가며 J-15 위를 지난다."""
+def build_guitar(root, prefix, standing=False):
+    """기타를 인물 루트에 붙인다. 루트가 회전 0(로컬 -Y를 봄)일 때 호출할 것.
+    바디는 오른쪽 허벅지·골반 앞, 넥은 왼쪽(로컬 +X) 위로. 헤드 끝 좌표를 돌려준다."""
     green = (0.55, 0.78, 0.70, 1)
-    body = box("Guitar_Body", 2.06, 2.40, 1.67, 1.73, 0.72, 1.06, green, c="People")
-    nut = (3.00, 1.70, 1.17)
-    neck = beam("Guitar_Neck", (2.38, 1.70, 0.96), nut, 0.05, 0.03, (0.75, 0.6, 0.4, 1))
-    head = beam("Guitar_Head", nut, (3.17, 1.70, 1.22), 0.08, 0.02, green)
-    for o in (body, neck, head):
-        parent_keep(o, parent)
+    o = Vector(root.location)
+    if standing:
+        y, z = -0.17, 0.18
+    else:
+        y, z = -0.30, 0.0
+    body = box(f"{prefix}_Body", -0.19, 0.15, y - 0.03, y + 0.03, 0.72 + z, 1.06 + z, green, c="People")
+    nut = Vector((0.75, y, 1.17 + z))
+    head_end = Vector((0.92, y, 1.22 + z))
+    neck = beam(f"{prefix}_Neck", Vector((0.13, y, 0.96 + z)), nut, 0.05, 0.03, (0.75, 0.6, 0.4, 1))
+    head = beam(f"{prefix}_Head", nut, head_end, 0.08, 0.02, green)
+    for part in (body, neck, head):
+        part.location += o
+        parent_keep(part, root)
+    return head, head_end + o
+
+
+# ---------------------------------------------------------------- 공연장
+def build_venue():
+    """언더그라운드 소형 공연장. 객석 y 0–5, 무대 y 5–7.5 (높이 0.95), 폭 6 m, 천장 3.3 m.
+    조명은 어둡고 기타리스트 자리에만 흰 스포트 (블록아웃에서는 무대 위 밝은 원)."""
+    X = VENUE_X
+    box("V_Floor", X, X + 6, 0, 7.5, -0.05, 0, (0.09, 0.09, 0.1, 1))
+    box("V_Stage", X, X + 6, 5.0, 7.5, 0, 0.95, (0.12, 0.12, 0.13, 1))
+    box("V_StageEdge", X, X + 6, 4.98, 5.0, 0, 0.95, (0.2, 0.2, 0.22, 1))
+    box("V_Wall_Back", X - 0.15, X + 6.15, 7.5, 7.65, 0, 3.3, VENUE_DARK)
+    box("V_Wall_Rear", X - 0.15, X + 6.15, -0.15, 0, 0, 3.3, VENUE_DARK)
+    box("V_Wall_W", X - 0.15, X, 0, 7.5, 0, 3.3, VENUE_DARK)
+    box("V_Wall_E", X + 6, X + 6.15, 0, 7.5, 0, 3.3, VENUE_DARK)
+    box("V_Ceiling", X - 0.15, X + 6.15, -0.15, 7.65, 3.3, 3.4, VENUE_DARK, c="Ceilings")
+    # 흰 스포트가 떨어지는 자리
+    cyl("V_SpotPool", (X + 3.0, 6.3, 0.955), 0.75, 0.005, color=(0.92, 0.92, 0.9, 1))
+    cyl("V_SpotLamp", (X + 3.0, 5.4, 3.2), 0.12, 0.25, rot=(math.radians(35), 0, 0), color=(0.95, 0.95, 0.95, 1))
+    # 무대 소품: 마이크 스탠드, 모니터 스피커
+    cyl("V_MicStand", (X + 3.0, 5.75, 0.95 + 0.75), 0.012, 1.5, color=BLACK)
+    box("V_Monitor", X + 2.6, X + 3.4, 5.05, 5.4, 0.95, 1.25, BLACK)
+    # 객석 관객 (드러머 주변에 듬성듬성)
+    audience = [(1.9, 3.6), (3.6, 3.9), (4.4, 3.0), (1.2, 2.6), (2.9, 2.2), (4.9, 1.7), (2.2, 1.2)]
+    for i, (ax, ay) in enumerate(audience):
+        person(f"V_Aud{i}", 1.65 + (i % 3) * 0.08, (X + ax, ay, 0), 90 + (i * 7 % 15) - 7,
+               (0.16, 0.16, 0.17, 1), (0.08, 0.08, 0.08, 1))
 
 
 # ---------------------------------------------------------------- 카메라
@@ -321,7 +363,7 @@ def build():
     reset()
     sc = bpy.context.scene
     sc.render.fps = FPS
-    sc.frame_start, sc.frame_end = 1, SHOTS["S7"][1]
+    sc.frame_start, sc.frame_end = 1, SHOTS["S9"][1]
     sc.render.resolution_x, sc.render.resolution_y = 1280, 720
     sc.render.engine = "BLENDER_WORKBENCH"
     sc.display.render_aa = "FXAA"
@@ -330,117 +372,124 @@ def build():
     sh.color_type = "OBJECT"
     sh.show_shadows = True
     sh.show_cavity = True
-    sc.world = bpy.data.worlds.new("World") if not sc.world else sc.world
+    sc.world = sc.world or bpy.data.worlds.new("World")
     sc.world.color = (0.02, 0.02, 0.02)
 
+    # ---------------- 합주실·복도
     build_room()
     hinge = build_door()
     build_corridor()
-    j15, lamp = build_j15()
+    j15, lamp = build_j15("J15", (2.95, 1.75, 0), -40)  # 앞면이 남서쪽(기타리스트와 문 사이)
     build_room_props()
 
     A = person("A_Guitarist", 1.85, (2.25, 2.0, 0), -90, (0.08, 0.08, 0.09, 1), (0.05, 0.05, 0.05, 1), seated=True)
-    build_guitar(A)
-    B = person("B_Drummer", 1.83, (1.75, -4.4, 0), 0, (0.18, 0.14, 0.12, 1), (0.92, 0.86, 0.6, 1))
-    C = person("C_Bassist", 1.68, (2.25, -0.45, 0), 90, (0.35, 0.35, 0.37, 1), (0.03, 0.03, 0.03, 1))
-    C.rotation_euler.z = 0  # 긱백을 등 뒤(+Y)에 붙이기 위해 잠시 정면(-Y)으로
+    build_guitar(A, "Guitar")
+    B = person("B_Drummer", 1.83, (2.0, -2.6, 0), 0, (0.18, 0.14, 0.12, 1), (0.92, 0.86, 0.6, 1))
+    C = person("C_Bassist", 1.68, (2.25, -0.1, 0), -90, (0.35, 0.35, 0.37, 1), (0.03, 0.03, 0.03, 1))
     bag = box("C_GigBag", -0.13, 0.13, 0.1, 0.2, 0.35, 1.55, BLACK, c="People")
     bag.location += C.location
     parent_keep(bag, C)
 
-    # ---- 문: S1에서만 열림
+    # ---------------- 공연장
+    build_venue()
+    A2 = person("A_Stage", 1.85, (VENUE_X + 3.0, 6.3, 0.95), -90, (0.62, 0.62, 0.64, 1), (0.05, 0.05, 0.05, 1))
+    g2_head, g2_tip = build_guitar(A2, "Guitar2", standing=True)
+    j15b, _ = build_j15("J15_Stage", (VENUE_X + 2.05, 6.75, 0.95), 15, lamp_on=True)  # 기타리스트 오른쪽 뒤
+    B2 = person("B_Audience", 1.83, (VENUE_X + 2.65, 3.1, 0), 90, (0.18, 0.14, 0.12, 1), (0.92, 0.86, 0.6, 1))
+
+    # ---- 문: S1·S2에서 열림, 이후 닫힘
     hinge.rotation_euler.z = math.radians(90)
     hinge.keyframe_insert("rotation_euler", frame=1)
     hinge.rotation_euler.z = 0
-    hinge.keyframe_insert("rotation_euler", frame=SHOTS["S2"][0])
+    hinge.keyframe_insert("rotation_euler", frame=SHOTS["S3"][0])
     set_interp(hinge, "CONSTANT")
 
-    # ---- S1: 베이시스트가 문에서 돌아서 "먼저 간다" 후 카메라 쪽으로 걸어나옴
-    s, e = SHOTS["S1"]
-    C.rotation_euler.z = math.radians(180)  # 방 안(+Y)을 보며 말함
-    C.keyframe_insert("rotation_euler", frame=s)
-    C.keyframe_insert("rotation_euler", frame=s + 20)
-    C.rotation_euler.z = 0  # 복도(-Y) 쪽으로 돌아섬
-    C.keyframe_insert("rotation_euler", frame=s + 30)
-    key_loc(C, s + 24, (2.25, -0.45, 0))
-    key_loc(C, e, (2.1, -3.0, 0))
-    C.location = (2.1, -30, 0)  # S1 이후 화면 밖
-    C.keyframe_insert("location", frame=e + 1)
+    # ---- S1·S2: 베이시스트. 문턱에서 방 안을 보고 "나 먼저 간다" → 돌아서 복도로
+    # 프록시 회전값: 0=남쪽(-Y), 180=북쪽(+Y, 방 안)
+    C.rotation_euler.z = math.radians(180)
+    C.keyframe_insert("rotation_euler", frame=1)
+    C.keyframe_insert("rotation_euler", frame=SHOTS["S2"][0] + 4)
+    C.rotation_euler.z = 0
+    C.keyframe_insert("rotation_euler", frame=SHOTS["S2"][0] + 16)
+    key_loc(C, SHOTS["S2"][0] + 10, (2.25, -0.1, 0))
+    key_loc(C, SHOTS["S2"][1], (2.1, -2.9, 0))
+    C.location = (2.1, -30, 0)
+    C.keyframe_insert("location", frame=SHOTS["S2"][1] + 1)
     set_interp(C, "LINEAR")
 
-    # ---- S2: 램프 켜짐 (프레임 96)
-    lamp.keyframe_insert("color", frame=SHOTS["S2"][0])
-    lamp.keyframe_insert("color", frame=95)
-    lamp.color = (1.0, 0.15, 0.1, 1)
-    lamp.keyframe_insert("color", frame=100)
+    # ---- S3: 램프 켜짐
+    lamp.keyframe_insert("color", frame=1)
+    lamp.keyframe_insert("color", frame=SHOTS["S3"][0] + 26)
+    lamp.color = LAMP_ON
+    lamp.keyframe_insert("color", frame=SHOTS["S3"][0] + 30)
 
-    # ---- S5: 드러머가 방에서 나와 끝 문 앞에 멈춤
-    # 프록시 회전값: 90=동쪽, 180=북쪽(문)을 본다
-    s, e = SHOTS["S5"]
-    B.location = (1.75, -30, 0)  # S5 전에는 화면 밖
+    # ---- S6: 드러머가 걸어오다 문 오른쪽에 멈춤 (3초)
+    s, e = SHOTS["S6"]
+    B.location = (2.0, -30, 0)
     B.keyframe_insert("location", frame=1)
     B.keyframe_insert("location", frame=s - 1)
-    B.location = (1.75, -4.4, 0)
-    B.rotation_euler.z = math.radians(90)
+    B.location = (2.05, -2.6, 0)
+    B.rotation_euler.z = math.radians(150)
     B.keyframe_insert("location", frame=s)
     B.keyframe_insert("rotation_euler", frame=s)
-    B.rotation_euler.z = math.radians(170)
-    B.keyframe_insert("rotation_euler", frame=s + 30)
-    B.location = (2.7, -1.0, 0)  # 문 오른쪽 옆에 멈춰 창 쪽으로 고개
-    B.keyframe_insert("location", frame=s + 60)
-    B.rotation_euler.z = math.radians(215)
-    B.keyframe_insert("rotation_euler", frame=s + 60)
+    B.location = (2.7, -1.0, 0)
+    B.keyframe_insert("location", frame=s + 34)
+    B.rotation_euler.z = math.radians(215)  # 문 창 쪽으로 고개
+    B.keyframe_insert("rotation_euler", frame=s + 40)
     set_interp(B, "LINEAR")
 
-    # ---- 카메라
+    # ---- S8: 무대 위 기타리스트가 몸을 흔들며 빠르게 친다 (헤드 액션캠이 같이 움직임)
+    s, e = SHOTS["S8"]
+    for f in range(s - 2, e + 3, 6):
+        k = (f - s) // 6
+        A2.rotation_euler = (math.radians(4 * ((-1) ** k)), math.radians(3 * ((-1) ** (k // 2))), math.radians(8 * ((-1) ** k)))
+        A2.keyframe_insert("rotation_euler", frame=f)
+        A2.location = (VENUE_X + 3.0 + 0.04 * ((-1) ** (k // 2)), 6.3, 0.95 - 0.03 * (k % 2))
+        A2.keyframe_insert("location", frame=f)
+
+    # ---------------- 카메라
     cams = {}
-    cams["S1"] = camera("CAM_S1", (2.25, -7.0, 1.5), (2.25, -0.2, 1.2), lens=32)
-    cams["S2"] = camera("CAM_S2", (0, 0, 0), None, lens=90)
-    # S2: J-15 패널 스위치·램프 매크로 (앰프 로컬 좌표 기준으로 배치)
+    # S1: 방 안에서 문 쪽, 문턱에 선 베이시스트 얼굴 클로즈업
+    cams["S1"] = camera("CAM_S1", (2.12, 0.95, 1.5), (2.25, -0.1, 1.45), lens=50)
+    # S2: 복도 끝 쪽에서 문을 정면으로, 와이드 고정
+    cams["S2"] = camera("CAM_S2", (2.25, -7.0, 1.5), (2.25, -0.2, 1.2), lens=32)
+    # S3: J-15 패널 스위치·램프 매크로
     m = j15.matrix_world
-    cams["S2"].location = m @ Vector((0.32, -0.42, 0.44))
-    tgt = empty("CAM_S2_Target", m @ Vector((0.13, -0.13, 0.375)))
-    con = cams["S2"].constraints.new("TRACK_TO"); con.target = tgt
-    con.track_axis = "TRACK_NEGATIVE_Z"; con.up_axis = "UP_Y"
-
-    cams["S3"] = camera("CAM_S3", (2.25, 0.2, 1.42), (2.25, 2.0, 1.3), lens=50)
-    key_loc(cams["S3"], SHOTS["S3"][0], (2.25, 0.2, 1.42))
-    key_loc(cams["S3"], SHOTS["S3"][1], (2.25, 0.95, 1.48))
-    cams["S3"].constraints[0].target.location = (2.25, 2.0, 1.3)
-    t3 = cams["S3"].constraints[0].target
-    t3.keyframe_insert("location", frame=SHOTS["S3"][0])
-    t3.location = (2.25, 2.0, 1.47)  # 끝에서는 얼굴 중심
-    t3.keyframe_insert("location", frame=SHOTS["S3"][1])
-
-    # S4: 기타리스트와 J-15 사이 중심, 반지름 1.35 m, 동쪽 → 남쪽(정면) → 서쪽 180도
-    pivot = empty("S4_Pivot", (2.55, 1.85, 0))
-    cams["S4"] = camera("CAM_S4", (2.55 + 1.5, 1.85, 1.38), (2.55, 1.85, 1.05), lens=28)
-    parent_keep(cams["S4"], pivot)
+    cams["S3"] = camera("CAM_S3", tuple(m @ Vector((0.32, -0.42, 0.44))), tuple(m @ Vector((0.13, -0.13, 0.375))), lens=90)
+    # S4: 바닥 가까이 로우앵글, 오른쪽 앞에 J-15, 뒤에 기타리스트. 0.3 m 천천히 다가감
+    cams["S4"] = camera("CAM_S4", (3.38, 1.12, 0.26), (2.6, 1.9, 0.88), lens=24)
+    key_loc(cams["S4"], SHOTS["S4"][0], (3.38, 1.12, 0.26))
+    key_loc(cams["S4"], SHOTS["S4"][1], (3.26, 1.26, 0.28))
+    # S5: 기타리스트와 J-15 사이 중심, 반지름 1.5 m, 동쪽 → 정면 → 서쪽 180도
+    pivot = empty("S5_Pivot", (2.55, 1.85, 0))
+    cams["S5"] = camera("CAM_S5", (2.55 + 1.5, 1.85, 1.38), (2.55, 1.85, 1.05), lens=28)
+    parent_keep(cams["S5"], pivot)
     pivot.rotation_euler.z = 0
-    pivot.keyframe_insert("rotation_euler", frame=SHOTS["S4"][0])
+    pivot.keyframe_insert("rotation_euler", frame=SHOTS["S5"][0])
     pivot.rotation_euler.z = math.radians(-180)
-    pivot.keyframe_insert("rotation_euler", frame=SHOTS["S4"][1])
+    pivot.keyframe_insert("rotation_euler", frame=SHOTS["S5"][1])
+    # S6: 문 옆 구석에서 드러머 얼굴과 그 뒤 복도, 핸드헬드
+    cams["S6"] = camera("CAM_S6", (1.62, -0.35, 1.62), (2.7, -1.0, 1.6), lens=35)
+    cams["S6"].keyframe_insert("location", frame=SHOTS["S6"][0])
+    handheld(cams["S6"])
+    # S7: 프렛 잡은 손에서 아래 J-15 노브로 틸트 다운 + 랙 포커스
+    cams["S7"] = camera("CAM_S7", (2.75, 1.10, 1.0), (2.82, 1.70, 1.06), lens=50)
+    t7 = cams["S7"].constraints[0].target
+    t7.keyframe_insert("location", frame=SHOTS["S7"][0] + 12)
+    t7.location = (2.84, 1.66, 0.40)
+    t7.keyframe_insert("location", frame=SHOTS["S7"][1] - 12)
+    # S8: 기타 헤드 끝에 고정한 액션캠(16mm), 넥을 따라 연주자와 뒤의 J-15를 본다
+    cams["S8"] = camera("CAM_S8", tuple(g2_tip + Vector((0.02, -0.03, 0.10))), None, lens=16)
+    t8 = empty("CAM_S8_Target", tuple(Vector(A2.location) + Vector((0.0, -0.12, 1.42))))
+    con = cams["S8"].constraints.new("TRACK_TO"); con.target = t8
+    con.track_axis = "TRACK_NEGATIVE_Z"; con.up_axis = "UP_Y"
+    parent_keep(cams["S8"], g2_head)
+    parent_keep(t8, A2)
+    # S9: 기타리스트 등 뒤 높은 곳에서 객석의 드러머를 내려다보는 부감
+    cams["S9"] = camera("CAM_S9", (VENUE_X + 3.7, 7.25, 3.15), (VENUE_X + 2.65, 3.1, 1.45), lens=32)
+    key_loc(cams["S9"], SHOTS["S9"][0], (VENUE_X + 3.7, 7.25, 3.15))
+    key_loc(cams["S9"], SHOTS["S9"][1], (VENUE_X + 3.62, 7.05, 3.05))
 
-    # S5: 문 옆 구석에서 드러머 얼굴과 그 뒤로 이어지는 복도를 본다
-    cams["S5"] = camera("CAM_S5", (1.62, -0.35, 1.62), (2.7, -1.0, 1.6), lens=35)
-    cams["S5"].keyframe_insert("location", frame=SHOTS["S5"][0])
-    cams["S5"].keyframe_insert("rotation_euler", frame=SHOTS["S5"][0])
-    handheld(cams["S5"])
-
-    # S6: 위쪽에 프렛 잡은 손, 아래쪽에 J-15 노브 → 둘 사이 랙 포커스
-    # S6: 프렛 잡은 손에서 시작해 아래 J-15 노브로 틸트 다운 + 랙 포커스
-    cams["S6"] = camera("CAM_S6", (2.75, 1.10, 1.0), (2.82, 1.70, 1.06), lens=50)
-    t6 = cams["S6"].constraints[0].target
-    t6.keyframe_insert("location", frame=SHOTS["S6"][0] + 24)
-    t6.location = (2.84, 1.66, 0.40)
-    t6.keyframe_insert("location", frame=SHOTS["S6"][1] - 18)
-
-    cams["S7"] = camera("CAM_S7", (2.25, -0.5, 1.6), None, lens=35)
-    cams["S7"].rotation_euler = (math.radians(90), 0, 0)  # +Y(방 안)을 정면으로
-    key_loc(cams["S7"], SHOTS["S7"][0], (2.25, -0.5, 1.6))
-    key_loc(cams["S7"], SHOTS["S7"][1], (2.25, -3.5, 1.6))
-
-    # 마커로 카메라 전환
     for k, (s, e) in SHOTS.items():
         mk = sc.timeline_markers.new(k, frame=s)
         mk.camera = cams[k]
@@ -448,13 +497,9 @@ def build():
     return cams
 
 
-if __name__ == "__main__":
-    build()
-
-
 # ---------------------------------------------------------------- 렌더
-STILLS = {"S1": [12, 60], "S2": [80, 120], "S3": [150, 235], "S4": [245, 300, 355],
-          "S5": [400, 470], "S6": [490, 565], "S7": [580, 645]}
+STILLS = {"S1": [24], "S2": [60, 116], "S3": [130, 180], "S4": [196, 284], "S5": [292, 336, 380],
+          "S6": [395, 450], "S7": [462, 522], "S8": [534, 568], "S9": [582, 644]}
 
 
 def render_stills(out_dir):
@@ -481,3 +526,7 @@ def render_animatic(out_path):
     sc.render.ffmpeg.constant_rate_factor = "HIGH"
     sc.render.filepath = out_path
     bpy.ops.render.render(animation=True)
+
+
+if __name__ == "__main__":
+    build()
