@@ -465,7 +465,7 @@ def build():
     # 낮은 카메라(1.12 m)·22mm로 시작 프레임 왼쪽 아래에 J-15가 크게 들어오게
     cams["S5"] = camera("CAM_S5", (2.55 + 1.5, 1.85, 1.12), (2.55, 1.85, 0.9), lens=22)
     parent_keep(cams["S5"], pivot)
-    pivot.rotation_euler.z = 0
+    pivot.rotation_euler.z = math.radians(-45)  # 왼쪽 앞 45°에서 시작 (첫 프레임 결과에 맞춤), 135° 아크
     pivot.keyframe_insert("rotation_euler", frame=SHOTS["S5"][0])
     pivot.rotation_euler.z = math.radians(-180)
     pivot.keyframe_insert("rotation_euler", frame=SHOTS["S5"][1])
