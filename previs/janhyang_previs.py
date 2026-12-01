@@ -210,7 +210,7 @@ def build_room_props():
     box("OldAmp_2", 0.0, 0.32, 2.7, 3.35, 0, 0.75, BLACK)
     box("BassAmp", 0.0, 0.45, 1.6, 2.2, 0, 0.9, (0.1, 0.1, 0.1, 1))
     cyl("MicStand", (0.8, 3.0, 0.75), 0.012, 1.5, color=BLACK)
-    cyl("MusicStand", (1.0, 0.6, 0.6), 0.01, 1.2, color=BLACK)
+    cyl("MusicStand", (0.35, 2.45, 0.6), 0.01, 1.2, color=BLACK)
 
 
 # ---------------------------------------------------------------- 인물 프록시
@@ -461,14 +461,25 @@ def build():
     key_loc(cams["S4"], SHOTS["S4"][0], (3.38, 1.12, 0.26))
     key_loc(cams["S4"], SHOTS["S4"][1], (3.26, 1.26, 0.28))
     # S5: 기타리스트와 J-15 사이 중심, 반지름 1.5 m, 동쪽 → 정면 → 서쪽 180도
-    pivot = empty("S5_Pivot", (2.55, 1.85, 0))
-    # 낮은 카메라(1.12 m)·22mm로 시작 프레임 왼쪽 아래에 J-15가 크게 들어오게
-    cams["S5"] = camera("CAM_S5", (2.55 + 1.5, 1.85, 1.12), (2.55, 1.85, 0.9), lens=22)
+    # S5: 기타리스트 오른쪽 앞 45°에서 시작해 정면을 지나 왼쪽 옆까지 135° (카메라가 자기 오른쪽으로 → 방이 화면 오른쪽→왼쪽으로 흐름)
+    # 생성된 첫 프레임에 맞춰 S5 동안만 J-15를 그의 오른쪽 앞 바닥으로 옮긴다 (컷 안의 치팅)
+    pivot = empty("S5_Pivot", (2.3, 1.85, 0))
+    cams["S5"] = camera("CAM_S5", (2.3 + 1.5, 1.85, 1.12), (2.3, 1.85, 0.9), lens=22)
     parent_keep(cams["S5"], pivot)
-    pivot.rotation_euler.z = math.radians(-45)  # 왼쪽 앞 45°에서 시작 (첫 프레임 결과에 맞춤), 135° 아크
+    pivot.scale = (1.3, 1.3, 1)  # 반지름 1.95 m
+    pivot.rotation_euler.z = math.radians(225)
     pivot.keyframe_insert("rotation_euler", frame=SHOTS["S5"][0])
-    pivot.rotation_euler.z = math.radians(-180)
+    pivot.rotation_euler.z = math.radians(360)
     pivot.keyframe_insert("rotation_euler", frame=SHOTS["S5"][1])
+    j_loc, j_rot = tuple(j15.location), j15.rotation_euler.z
+    for f in (1, SHOTS["S5"][0] - 1):
+        j15.keyframe_insert("location", frame=f); j15.keyframe_insert("rotation_euler", frame=f)
+    j15.location, j15.rotation_euler.z = (1.75, 1.55, 0), math.radians(-50)
+    for f in SHOTS["S5"]:
+        j15.keyframe_insert("location", frame=f); j15.keyframe_insert("rotation_euler", frame=f)
+    j15.location, j15.rotation_euler.z = j_loc, j_rot
+    j15.keyframe_insert("location", frame=SHOTS["S5"][1] + 1); j15.keyframe_insert("rotation_euler", frame=SHOTS["S5"][1] + 1)
+    set_interp(j15, "CONSTANT")
     # S6: 문 옆 구석에서 드러머 얼굴과 그 뒤 복도, 핸드헬드
     cams["S6"] = camera("CAM_S6", (1.62, -0.35, 1.62), (2.7, -1.0, 1.6), lens=35)
     cams["S6"].keyframe_insert("location", frame=SHOTS["S6"][0])
@@ -499,7 +510,7 @@ def build():
 
 
 # ---------------------------------------------------------------- 렌더
-STILLS = {"S1": [24], "S2": [60, 116], "S3": [130, 180], "S4": [196, 284], "S5": [292, 312, 336, 360, 380],
+STILLS = {"S1": [24], "S2": [60, 116], "S3": [130, 180], "S4": [196, 284], "S5": [289, 312, 336, 360, 383],
           "S6": [395, 450], "S7": [462, 522], "S8": [534, 568], "S9": [582, 644]}
 
 
