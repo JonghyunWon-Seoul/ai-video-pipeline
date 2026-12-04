@@ -13,7 +13,7 @@ v2 변경: S1 베이시스트 클로즈업 추가, S4 로우앵글 앰프+기타
 """
 import bpy
 import math
-from mathutils import Vector
+from mathutils import Vector, Matrix
 
 FPS = 24
 # 샷 구간 (시작, 끝 프레임). 30초 = 720프레임, END(649–720)는 후반에서 붙인다
@@ -380,6 +380,7 @@ def build():
     hinge = build_door()
     build_corridor()
     j15, lamp = build_j15("J15", (1.75, 1.55, 0), -50)  # v3: 기타리스트 오른쪽 앞 바닥 (정면에서 보면 화면 왼쪽, S5 첫 프레임과 같은 배치)
+    j15.scale.x = 0.92  # 0.50 → 0.46 m 폭: D 시트처럼 가로:세로 ≈ 1.1
     build_room_props()
 
     A = person("A_Guitarist", 1.85, (2.25, 2.0, 0), -90, (0.08, 0.08, 0.09, 1), (0.05, 0.05, 0.05, 1), seated=True)
@@ -456,16 +457,22 @@ def build():
     # S3: J-15 패널 스위치·램프 매크로
     m = j15.matrix_world
     cams["S3"] = camera("CAM_S3", tuple(m @ Vector((0.32, -0.42, 0.44))), tuple(m @ Vector((0.13, -0.13, 0.375))), lens=90)
-    # S4 v3: 바닥 가까이 로우앵글, 왼쪽 앞에 J-15, 그 너머 기타리스트. 10 cm 천천히 다가감
-    # 랙 포커스: 0~2초 앰프 → 2.0~2.6초에 기타리스트로 (workbench DOF로 확인)
-    s4a, s4b = Vector((1.52, 0.70, 0.20)), Vector((1.55, 0.80, 0.22))
-    cams["S4"] = camera("CAM_S4", tuple(s4a), (2.05, 2.05, 0.92), lens=28)
+    # S4 v3c: 기타리스트 정면에서 오른쪽으로 50° 사선, 바닥 위 18 cm, 28mm, 앰프가 무릎을 가리며 겹침
+    # 랙 포커스: 0~2초 앰프 → 2.0~2.6초에 기타리스트로
+    G = Vector((2.25, 2.0, 0)); ang = math.radians(50); dist = 2.35
+    base = G + Vector((-math.sin(ang) * dist, -math.cos(ang) * dist, 0))
+    right = Vector((math.cos(ang), -math.sin(ang), 0))
+    s4a = base + right * 0.24 + Vector((0, 0, 0.18))
+    s4b = s4a + (G - base).normalized() * 0.09 + Vector((0, 0, 0.01))
+    hd = G - s4a; hd.z = 0; Lh = hd.length
+    aim = s4a + (Matrix.Rotation(math.radians(-8), 3, "Z") @ hd.normalized()) * Lh + Vector((0, 0, math.tan(math.radians(13)) * Lh))
+    cams["S4"] = camera("CAM_S4", tuple(s4a), tuple(aim), lens=28)
     key_loc(cams["S4"], SHOTS["S4"][0], tuple(s4a))
     key_loc(cams["S4"], SHOTS["S4"][1], tuple(s4b))
     dof = cams["S4"].data.dof
     dof.use_dof, dof.aperture_fstop = True, 1.2
     f0, f1 = SHOTS["S4"]
-    amp_pt, gtr_pt = Vector((1.75, 1.55, 0.35)), Vector((2.25, 2.0, 1.15))
+    amp_pt, gtr_pt = Vector((1.75, 1.55, 0.35)), Vector((2.25, 2.0, 1.2))
     for f, t in ((f0, amp_pt), (f0 + 48, amp_pt), (f0 + 62, gtr_pt), (f1, gtr_pt)):
         dof.focus_distance = (t - (s4a + (s4b - s4a) * ((f - f0) / (f1 - f0)))).length
         dof.keyframe_insert("focus_distance", frame=f)
