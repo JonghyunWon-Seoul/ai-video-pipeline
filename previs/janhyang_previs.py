@@ -379,7 +379,7 @@ def build():
     build_room()
     hinge = build_door()
     build_corridor()
-    j15, lamp = build_j15("J15", (2.95, 1.75, 0), -40)  # 앞면이 남서쪽(기타리스트와 문 사이)
+    j15, lamp = build_j15("J15", (1.75, 1.55, 0), -50)  # v3: 기타리스트 오른쪽 앞 바닥 (정면에서 보면 화면 왼쪽, S5 첫 프레임과 같은 배치)
     build_room_props()
 
     A = person("A_Guitarist", 1.85, (2.25, 2.0, 0), -90, (0.08, 0.08, 0.09, 1), (0.05, 0.05, 0.05, 1), seated=True)
@@ -456,13 +456,22 @@ def build():
     # S3: J-15 패널 스위치·램프 매크로
     m = j15.matrix_world
     cams["S3"] = camera("CAM_S3", tuple(m @ Vector((0.32, -0.42, 0.44))), tuple(m @ Vector((0.13, -0.13, 0.375))), lens=90)
-    # S4: 바닥 가까이 로우앵글, 오른쪽 앞에 J-15, 뒤에 기타리스트. 0.3 m 천천히 다가감
-    cams["S4"] = camera("CAM_S4", (3.38, 1.12, 0.26), (2.6, 1.9, 0.88), lens=24)
-    key_loc(cams["S4"], SHOTS["S4"][0], (3.38, 1.12, 0.26))
-    key_loc(cams["S4"], SHOTS["S4"][1], (3.26, 1.26, 0.28))
+    # S4 v3: 바닥 가까이 로우앵글, 왼쪽 앞에 J-15, 그 너머 기타리스트. 10 cm 천천히 다가감
+    # 랙 포커스: 0~2초 앰프 → 2.0~2.6초에 기타리스트로 (workbench DOF로 확인)
+    s4a, s4b = Vector((1.52, 0.70, 0.20)), Vector((1.55, 0.80, 0.22))
+    cams["S4"] = camera("CAM_S4", tuple(s4a), (2.05, 2.05, 0.92), lens=28)
+    key_loc(cams["S4"], SHOTS["S4"][0], tuple(s4a))
+    key_loc(cams["S4"], SHOTS["S4"][1], tuple(s4b))
+    dof = cams["S4"].data.dof
+    dof.use_dof, dof.aperture_fstop = True, 1.2
+    f0, f1 = SHOTS["S4"]
+    amp_pt, gtr_pt = Vector((1.75, 1.55, 0.35)), Vector((2.25, 2.0, 1.15))
+    for f, t in ((f0, amp_pt), (f0 + 48, amp_pt), (f0 + 62, gtr_pt), (f1, gtr_pt)):
+        dof.focus_distance = (t - (s4a + (s4b - s4a) * ((f - f0) / (f1 - f0)))).length
+        dof.keyframe_insert("focus_distance", frame=f)
+    sc.display.shading.use_dof = True
     # S5: 기타리스트와 J-15 사이 중심, 반지름 1.5 m, 동쪽 → 정면 → 서쪽 180도
     # S5: 기타리스트 오른쪽 앞 45°에서 시작해 정면을 지나 왼쪽 옆까지 135° (카메라가 자기 오른쪽으로 → 방이 화면 오른쪽→왼쪽으로 흐름)
-    # 생성된 첫 프레임에 맞춰 S5 동안만 J-15를 그의 오른쪽 앞 바닥으로 옮긴다 (컷 안의 치팅)
     pivot = empty("S5_Pivot", (2.3, 1.85, 0))
     cams["S5"] = camera("CAM_S5", (2.3 + 1.5, 1.85, 1.12), (2.3, 1.85, 0.9), lens=22)
     parent_keep(cams["S5"], pivot)
@@ -471,15 +480,7 @@ def build():
     pivot.keyframe_insert("rotation_euler", frame=SHOTS["S5"][0])
     pivot.rotation_euler.z = math.radians(360)
     pivot.keyframe_insert("rotation_euler", frame=SHOTS["S5"][1])
-    j_loc, j_rot = tuple(j15.location), j15.rotation_euler.z
-    for f in (1, SHOTS["S5"][0] - 1):
-        j15.keyframe_insert("location", frame=f); j15.keyframe_insert("rotation_euler", frame=f)
-    j15.location, j15.rotation_euler.z = (1.75, 1.55, 0), math.radians(-50)
-    for f in SHOTS["S5"]:
-        j15.keyframe_insert("location", frame=f); j15.keyframe_insert("rotation_euler", frame=f)
-    j15.location, j15.rotation_euler.z = j_loc, j_rot
-    j15.keyframe_insert("location", frame=SHOTS["S5"][1] + 1); j15.keyframe_insert("rotation_euler", frame=SHOTS["S5"][1] + 1)
-    set_interp(j15, "CONSTANT")
+    # v3: J-15를 처음부터 이 자리에 두므로 S5용 치팅 키프레임은 없앰
     # S6: 문 옆 구석에서 드러머 얼굴과 그 뒤 복도, 핸드헬드
     cams["S6"] = camera("CAM_S6", (1.62, -0.35, 1.62), (2.7, -1.0, 1.6), lens=35)
     cams["S6"].keyframe_insert("location", frame=SHOTS["S6"][0])
@@ -510,7 +511,7 @@ def build():
 
 
 # ---------------------------------------------------------------- 렌더
-STILLS = {"S1": [24], "S2": [60, 116], "S3": [130, 180], "S4": [196, 284], "S5": [289, 312, 336, 360, 383],
+STILLS = {"S1": [24], "S2": [60, 116], "S3": [130, 180], "S4": [196, 250, 284], "S5": [289, 312, 336, 360, 383],
           "S6": [395, 450], "S7": [462, 522], "S8": [534, 568], "S9": [582, 644]}
 
 
